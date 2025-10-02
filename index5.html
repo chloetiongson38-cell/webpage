@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animated Dino Runner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            transition: background-color 0.5s;
+            background: #f0f0f0;
+        }
+        .day {
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+        }
+        .night {
+            background: linear-gradient(to bottom, #0c1445 0%, #1a1a2e 100%);
+        }
+        #gameCanvas {
+            border: 3px solid #333;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            background: transparent;
+        }
+        .game-container {
+            position: relative;
+            text-align: center;
+        }
+        .ui {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            font-size: 20px;
+            font-weight: bold;
+            z-index: 10;
+        }
+        .day .ui {
+            color: #333;
+            text-shadow: 2px 2px 4px rgba(255,255,255,0.5);
+        }
+        .night .ui {
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 30px 50px;
+            border-radius: 15px;
+            display: none;
+            z-index: 20;
+            text-align: center;
+        }
+        .game-over h2 {
+            font-size: 36px;
+            margin-bottom: 15px;
+        }
+        .game-over p {
+            font-size: 18px;
+            margin: 10px 0;
+        }
+        .game-over button {
+            margin-top: 20px;
+            padding: 12px 30px;
+            font-size: 18px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        .game-over button:hover {
+            background: #45a049;
+        }
+        .instructions {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+            max-width: 800px;
+            line-height: 1.5;
+        }
+        .night .instructions {
+            color: #aaa;
+        }
+        .powerup-info {
+            position: absolute;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            display: none;
+            z-index: 15;
+            text-align: center;
+            font-size: 16px;
+            animation: fadeInOut 3s ease-in-out;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .active-powerups {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            z-index: 10;
+        }
+        .powerup-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: white;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        .powerup-timer {
+            width: 100%;
+            height: 3px;
+            background: rgba(255,255,255,0.3);
+            margin-top: 2px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .timer-bar {
+            height: 100%;
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+        .title {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .night .title {
+            color: #fff;
+        }
+    </style>
+</head>
+<body class="day">
+    <div class="game-container">
+        <div class="title"></div>
+        
+        <div class="ui">
+            <div id="score">SCORE: 0</div>
+            <div id="highScore">HIGH: 0</div>
+            <div id="mode">☀️ DAY</div>
+        </div>
+        
+        <div class="active-powerups" id="activePowerups"></div>
+        
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        
+        <div class="powerup-info" id="powerupInfo"></div>
+        
+        <div class="game-over" id="gameOver">
+            <h2>GAME OVER!</h2>
+            <p id="finalScore">Score: 0</p>
+            <p id="finalHigh">High Score: 0</p>
+            <button onclick="restartGame()">PLAY AGAIN</button>
+        </div>
+        <div class="instructions">
+            Press SPACE or ↑ to jump (jump over power-ups too!) | ↓ to duck (dodges low-flying crows!) | 
+            Collect power-ups: 🛡️(Shield), ⭐(Double Jump), ⏱️(Slow Time), ⚡(Speed Boost), 🧲(Magnet)
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameRunning = false;
+        let gameSpeed = 6;
+        let score = 0;
+        let highScore = localStorage.getItem('dinoHighScore') || 0;
+        let nightMode = false;
+        
+        const powerUps = {
+            invincible: false,
+            doubleJump: false,
+            slowTime: false,
+            speedBoost: false,
+            magnet: false
+        };
+        
+        const activePowerUps = [];
+        let hasDoubleJumped = false;
+        
+        const dino = {
+            x: 50,
+            y: 300,
+            width: 50,
+            height: 50,
+            dy: 0,
+            jumpPower: -12,
+            gravity: 0.6,
+            grounded: true,
+            ducking: false,
+            frame: 0,
+            frameCount: 0
+        };
+        
+        let obstacles = [];
+        let clouds = [];
+        let stars = [];
+        let powerUpItems = [];
+        
+        class Cloud {
+            constructor() {
+                this.x = canvas.width + Math.random() * 300;
+                this.y = Math.random() * 150 + 20;
+                this.width = Math.random() * 60 + 40;
+                this.height = 30;
+                this.speed = Math.random() * 1 + 0.5;
+            }
+            
+            draw() {
+                ctx.fillStyle = nightMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.8)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.height/2, 0, Math.PI * 2);
+                ctx.arc(this.x + this.width/3, this.y, this.height/2, 0, Math.PI * 2);
+                ctx.arc(this.x + (this.width/3)*2, this.y, this.height/2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            update() {
+                this.x -= this.speed;
+                if (this.x + this.width < 0) {
+                    this.x = canvas.width + Math.random() * 300;
+                    this.y = Math.random() * 150 + 20;
+                }
+            }
+        }
+        
+        class Star {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * 200;
+                this.size = Math.random() * 2 + 1;
+                this.twinkle = Math.random() * 0.05 + 0.01;
+                this.alpha = Math.random();
+            }
+            
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+            
+            update() {
+                this.alpha += this.twinkle;
+                if (this.alpha > 1 || this.alpha < 0) this.twinkle *= -1;
+            }
+        }
+        
+        class Obstacle {
+            constructor(type) {
+                this.type = type; 
+                this.x = canvas.width;
+                
+                if (type === 'bird') {
+                    this.y = 320 - Math.random() * 20; 
+                    this.width = 40;
+                    this.height = 30;
+                    this.wingUp = true;
+                } else {
+                    this.y = 320;
+                    this.width = 25 + Math.random() * 20;
+                    this.height = 40 + Math.random() * 20;
+                }
+            }
+            
+            draw() {
+                if (this.type === 'bird') {
+                    ctx.fillStyle = nightMode ? '#ddd' : '#333';
+                    ctx.fillRect(this.x + 10, this.y + 10, 20, 15);
+                    if (this.wingUp) {
+                        ctx.fillRect(this.x, this.y, 15, 8);
+                        ctx.fillRect(this.x + 25, this.y, 15, 8);
+                    } else {
+                        ctx.fillRect(this.x, this.y + 15, 15, 8);
+                        ctx.fillRect(this.x + 25, this.y + 15, 15, 8);
+                    }
+                    this.wingUp = !this.wingUp;
+                } else {
+                    ctx.fillStyle = nightMode ? '#4a5568' : '#2d3748';
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.fillRect(this.x + this.width/3, this.y - 10, this.width/3, 10);
+                    if (this.width > 35) {
+                        ctx.fillRect(this.x + (this.width/3)*2, this.y - 15, this.width/4, 15);
+                    }
+                }
+            }
+            
+            update() {
+                this.x -= gameSpeed;
+            }
+        }
+        
+        class PowerUpItem {
+            constructor() {
+                this.x = canvas.width;
+                this.y = 320;
+                this.width = 25;
+                this.height = 25;
+                
+                const types = ['shield', 'doubleJump', 'slowTime', 'speedBoost', 'magnet'];
+                this.type = types[Math.floor(Math.random() * types.length)];
+                
+                this.rotation = 0;
+                this.collected = false;
+            }
+            
+            draw() {
+                if (this.collected) return;
+                
+                ctx.save();
+                ctx.translate(this.x + this.width/2, this.y + this.height/2);
+                ctx.rotate(this.rotation);
+                
+                let color, symbol;
+                switch(this.type) {
+                    case 'shield':
+                        color = '#FFD700';
+                        symbol = '🛡️';
+                        break;
+                    case 'doubleJump':
+                        color = '#00CED1';
+                        symbol = '⭐';
+                        break;
+                    case 'slowTime':
+                        color = '#9370DB';
+                        symbol = '⏱️';
+                        break;
+                    case 'speedBoost':
+                        color = '#FF6347';
+                        symbol = '⚡';
+                        break;
+                    case 'magnet':
+                        color = '#20B2AA';
+                        symbol = '🧲';
+                        break;
+                }
+                
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.font = '16px Arial';
+                ctx.fillText(symbol, -8, 6);
+                
+                ctx.restore();
+                this.rotation += 0.05;
+            }
+            
+            update() {
+                this.x -= gameSpeed;
+            }
+        }
+        
+        for (let i = 0; i < 5; i++) {
+            clouds.push(new Cloud());
+        }
+        
+        for (let i = 0; i < 50; i++) {
+            stars.push(new Star());
+        }
+        
+        function drawDino() {
+            if (powerUps.invincible) {
+                ctx.globalAlpha = 0.5 + Math.sin(Date.now() / 100) * 0.3;
+            }
+            
+            dino.frameCount++;
+            if (dino.frameCount > 8) {
+                dino.frame = (dino.frame + 1) % 4;
+                dino.frameCount = 0;
+            }
+            
+            ctx.fillStyle = '#4CAF50';
+            
+            if (dino.ducking) {
+                drawCrouchingDino();
+            } else if (!dino.grounded) {
+                drawJumpingDino();
+            } else {
+                drawRunningDino();
+            }
+            
+            ctx.globalAlpha = 1;
+        }
+        
+        function drawRunningDino() {
+            const frame = dino.frame;
+            
+            ctx.fillRect(dino.x + 10, dino.y + 10, 30, 30);
+            
+            ctx.fillRect(dino.x + 35, dino.y + 5, 15, 15);
+            
+            ctx.fillStyle = 'white';
+            ctx.fillRect(dino.x + 42, dino.y + 8, 4, 4);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(dino.x + 43, dino.y + 9, 2, 2);
+            
+            ctx.fillStyle = '#4CAF50';
+            if (frame === 0 || frame === 2) {
+                ctx.fillRect(dino.x + 15, dino.y + 40, 8, 15);
+                ctx.fillRect(dino.x + 30, dino.y + 40, 8, 10);
+            } else {
+                ctx.fillRect(dino.x + 15, dino.y + 40, 8, 10);
+                ctx.fillRect(dino.x + 30, dino.y + 40, 8, 15);
+            }
+            
+            ctx.fillRect(dino.x, dino.y + 15, 10, 5);
+        }
+        
+        function drawJumpingDino() {
+            ctx.fillRect(dino.x + 10, dino.y + 10, 30, 30);
+            
+            ctx.fillRect(dino.x + 35, dino.y + 5, 15, 15);
+            
+            ctx.fillStyle = 'white';
+            ctx.fillRect(dino.x + 42, dino.y + 8, 4, 4);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(dino.x + 43, dino.y + 9, 2, 2);
+            
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(dino.x + 15, dino.y + 40, 8, 10);
+            ctx.fillRect(dino.x + 30, dino.y + 40, 8, 10);
+            
+            ctx.fillRect(dino.x, dino.y + 15, 10, 5);
+        }
+        
+        function drawCrouchingDino() {
+            ctx.fillRect(dino.x + 10, dino.y + 25, 35, 20);
+            
+            ctx.fillRect(dino.x + 25, dino.y + 20, 15, 15);
+            
+            ctx.fillStyle = 'white';
+            ctx.fillRect(dino.x + 32, dino.y + 23, 4, 4);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(dino.x + 33, dino.y + 24, 2, 2);
+            
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(dino.x + 15, dino.y + 45, 8, 10);
+            ctx.fillRect(dino.x + 30, dino.y + 45, 8, 10);
+            
+            
+            ctx.fillRect(dino.x, dino.y + 30, 10, 5);
+        }
+        
+  
+        function drawGround() {
+            ctx.strokeStyle = nightMode ? '#555' : '#333';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, 350);
+            ctx.lineTo(canvas.width, 350);
+            ctx.stroke();
+            
+         
+            for (let i = 0; i < canvas.width; i += 40) {
+                ctx.fillStyle = nightMode ? '#444' : '#ddd';
+                ctx.fillRect(i + (score % 40), 352, 20, 3);
+            }
+        }
+        
+       
+        function checkCollision(obstacle) {
+            
+            if (powerUps.invincible) return false;
+            
+            let dinoHeight = dino.ducking ? dino.height * 0.6 : dino.height;
+            let dinoY = dino.ducking ? dino.y + 20 : dino.y;
+            
+            if (dino.ducking && obstacle.type === 'bird') {
+                return false;
+            }
+            
+            return (
+                dino.x < obstacle.x + obstacle.width - 10 &&
+                dino.x + dino.width - 10 > obstacle.x &&
+                dinoY < obstacle.y + obstacle.height - 5 &&
+                dinoY + dinoHeight - 5 > obstacle.y
+            );
+        }
+        
+        function checkPowerUpCollection(powerUp) {
+            if (powerUp.collected) return false;
+            
+            if (dino.grounded) {
+                return (
+                    dino.x < powerUp.x + powerUp.width &&
+                    dino.x + dino.width > powerUp.x &&
+                    dino.y + dino.height > powerUp.y
+                );
+            }
+            return false;
+        }
+        
+        function activatePowerUp(type) {
+       
+            const powerupInfo = document.getElementById('powerupInfo');
+            let message = '';
+            
+            switch(type) {
+                case 'shield':
+                    message = 'INVINCIBILITY ACTIVATED! You are protected for 5 seconds!';
+                    powerUps.invincible = true;
+                    setTimeout(() => {
+                        powerUps.invincible = false;
+                        removeActivePowerUp(type);
+                    }, 5000);
+                    break;
+                case 'doubleJump':
+                    message = 'DOUBLE JUMP ACTIVATED! You can jump again in mid-air!';
+                    powerUps.doubleJump = true;
+                    setTimeout(() => {
+                        powerUps.doubleJump = false;
+                        removeActivePowerUp(type);
+                    }, 8000);
+                    break;
+                case 'slowTime':
+                    message = 'SLOW TIME ACTIVATED! Everything slows down for 4 seconds!';
+                    powerUps.slowTime = true;
+                    setTimeout(() => {
+                        powerUps.slowTime = false;
+                        removeActivePowerUp(type);
+                    }, 4000);
+                    break;
+                case 'speedBoost':
+                    message = 'SPEED BOOST ACTIVATED! You move faster for 6 seconds!';
+                    powerUps.speedBoost = true;
+                    setTimeout(() => {
+                        powerUps.speedBoost = false;
+                        removeActivePowerUp(type);
+                    }, 6000);
+                    break;
+                case 'magnet':
+                    message = 'MAGNET ACTIVATED! Power-ups are attracted to you for 10 seconds!';
+                    powerUps.magnet = true;
+                    setTimeout(() => {
+                        powerUps.magnet = false;
+                        removeActivePowerUp(type);
+                    }, 10000);
+                    break;
+            }
+            
+            powerupInfo.textContent = message;
+            powerupInfo.style.display = 'block';
+            setTimeout(() => {
+                powerupInfo.style.display = 'none';
+            }, 3000);
+            
+            // Add to active power-ups display
+            addActivePowerUp(type);
+        }
+        
+        // Add active power-up to display
+        function addActivePowerUp(type) {
+            const activePowerupsContainer = document.getElementById('activePowerups');
+            
+            // Check if already active
+            if (activePowerUps.includes(type)) return;
+            
+            activePowerUps.push(type);
+            
+            const powerupElement = document.createElement('div');
+            powerupElement.className = 'powerup-icon';
+            powerupElement.id = `powerup-${type}`;
+            
+            const timerBar = document.createElement('div');
+            timerBar.className = 'timer-bar';
+            timerBar.id = `timer-${type}`;
+            
+            const timerContainer = document.createElement('div');
+            timerContainer.className = 'powerup-timer';
+            timerContainer.appendChild(timerBar);
+            
+            let color, symbol, duration;
+            switch(type) {
+                case 'shield':
+                    color = '#FFD700';
+                    symbol = '🛡️';
+                    duration = 5000;
+                    break;
+                case 'doubleJump':
+                    color = '#00CED1';
+                    symbol = '⭐';
+                    duration = 8000;
+                    break;
+                case 'slowTime':
+                    color = '#9370DB';
+                    symbol = '⏱️';
+                    duration = 4000;
+                    break;
+                case 'speedBoost':
+                    color = '#FF6347';
+                    symbol = '⚡';
+                    duration = 6000;
+                    break;
+                case 'magnet':
+                    color = '#20B2AA';
+                    symbol = '🧲';
+                    duration = 10000;
+                    break;
+            }
+            
+            powerupElement.style.backgroundColor = color;
+            powerupElement.textContent = symbol;
+            
+            const powerupContainer = document.createElement('div');
+            powerupContainer.appendChild(powerupElement);
+            powerupContainer.appendChild(timerContainer);
+            
+            activePowerupsContainer.appendChild(powerupContainer);
+            
+            // Start timer animation
+            const timer = document.getElementById(`timer-${type}`);
+            let startTime = Date.now();
+            
+            function updateTimer() {
+                const elapsed = Date.now() - startTime;
+                const remaining = Math.max(0, duration - elapsed);
+                const percentage = (remaining / duration) * 100;
+                
+                timer.style.width = `${percentage}%`;
+                
+                if (remaining > 0) {
+                    requestAnimationFrame(updateTimer);
+                }
+            }
+            
+            updateTimer();
+        }
+        
+        // Remove active power-up from display
+        function removeActivePowerUp(type) {
+            const index = activePowerUps.indexOf(type);
+            if (index > -1) {
+                activePowerUps.splice(index, 1);
+            }
+            
+            const powerupElement = document.getElementById(`powerup-${type}`);
+            if (powerupElement) {
+                powerupElement.parentElement.remove();
+            }
+        }
+        
+        // Update game
+        function update() {
+            if (!gameRunning) return;
+            
+            score++;
+            
+            // Apply speed effects
+            let currentSpeed = gameSpeed;
+            if (powerUps.slowTime) {
+                currentSpeed = gameSpeed * 0.5;
+            } else if (powerUps.speedBoost) {
+                currentSpeed = gameSpeed * 1.5;
+            }
+            
+            gameSpeed = 6 + Math.floor(score / 500) * 0.5;
+            
+            // Update high score
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('dinoHighScore', highScore);
+            }
+            
+            // Toggle day/night
+            if (score > 0 && score % 700 === 0) {
+                nightMode = !nightMode;
+                document.body.className = nightMode ? 'night' : 'day';
+                document.getElementById('mode').textContent = nightMode ? '🌙 NIGHT' : '☀️ DAY';
+            }
+            
+            // Dino physics
+            if (!dino.grounded) {
+                dino.dy += dino.gravity;
+                dino.y += dino.dy;
+            }
+            
+            if (dino.y >= 300) {
+                dino.y = 300;
+                dino.dy = 0;
+                dino.grounded = true;
+                hasDoubleJumped = false;
+            }
+            
+            // Generate obstacles
+            if (obstacles.length === 0 || obstacles[obstacles.length - 1].x < canvas.width - 300 - Math.random() * 200) {
+                let type = Math.random() > 0.7 ? 'bird' : 'cactus';
+                obstacles.push(new Obstacle(type));
+            }
+            
+            // Generate power-ups
+            if (Math.random() < 0.002) {
+                powerUpItems.push(new PowerUpItem());
+            }
+            
+            // Update and draw
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw stars if night
+            if (nightMode) {
+                stars.forEach(star => {
+                    star.update();
+                    star.draw();
+                });
+            }
+            
+            // Update and draw clouds
+            clouds.forEach(cloud => {
+                cloud.update();
+                cloud.draw();
+            });
+            
+            drawGround();
+            drawDino();
+            
+            // Update obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].update();
+                obstacles[i].draw();
+                
+                if (checkCollision(obstacles[i])) {
+                    gameOver();
+                    return;
+                }
+                
+                if (obstacles[i].x + obstacles[i].width < 0) {
+                    obstacles.splice(i, 1);
+                }
+            }
+            
+            // Update power-ups
+            for (let i = powerUpItems.length - 1; i >= 0; i--) {
+                // Apply magnet effect
+                if (powerUps.magnet && Math.abs(dino.x - powerUpItems[i].x) < 200) {
+                    powerUpItems[i].x -= 5;
+                }
+                
+                powerUpItems[i].update();
+                powerUpItems[i].draw();
+                
+                if (checkPowerUpCollection(powerUpItems[i])) {
+                    powerUpItems[i].collected = true;
+                    activatePowerUp(powerUpItems[i].type);
+                    powerUpItems.splice(i, 1);
+                } else if (powerUpItems[i].x + powerUpItems[i].width < 0) {
+                    powerUpItems.splice(i, 1);
+                }
+            }
+            
+            // Update UI
+            document.getElementById('score').textContent = `SCORE: ${Math.floor(score / 10)}`;
+            document.getElementById('highScore').textContent = `HIGH: ${Math.floor(highScore / 10)}`;
+            
+            requestAnimationFrame(update);
+        }
+        
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = `Score: ${Math.floor(score / 10)}`;
+            document.getElementById('finalHigh').textContent = `High Score: ${Math.floor(highScore / 10)}`;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // Restart game
+        function restartGame() {
+            gameRunning = true;
+            score = 0;
+            gameSpeed = 6;
+            obstacles = [];
+            powerUpItems = [];
+            dino.y = 300;
+            dino.dy = 0;
+            dino.grounded = true;
+            dino.ducking = false;
+            dino.frame = 0;
+            dino.frameCount = 0;
+            
+            // Reset all power-ups
+            for (let key in powerUps) {
+                powerUps[key] = false;
+            }
+            
+            // Clear active power-ups display
+            activePowerUps.length = 0;
+            document.getElementById('activePowerups').innerHTML = '';
+            
+            document.getElementById('gameOver').style.display = 'none';
+            update();
+        }
+        
+        // Controls
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                if (!gameRunning) {
+                    restartGame();
+                } else if (dino.grounded) {
+                    dino.dy = dino.jumpPower;
+                    dino.grounded = false;
+                } else if (powerUps.doubleJump && !hasDoubleJumped) {
+                    dino.dy = dino.jumpPower;
+                    hasDoubleJumped = true;
+                }
+            }
+            
+            if (e.code === 'ArrowDown') {
+                e.preventDefault();
+                if (gameRunning) {
+                    dino.ducking = true;
+                }
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowDown') {
+                dino.ducking = false;
+            }
+        });
+        
+        // Touch controls for mobile
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!gameRunning) {
+                restartGame();
+            } else if (e.touches[0].clientY < canvas.height / 2) {
+                if (dino.grounded) {
+                    dino.dy = dino.jumpPower;
+                    dino.grounded = false;
+                } else if (powerUps.doubleJump && !hasDoubleJumped) {
+                    dino.dy = dino.jumpPower;
+                    hasDoubleJumped = true;
+                }
+            } else {
+                dino.ducking = true;
+            }
+        });
+        
+        canvas.addEventListener('touchend', () => {
+            dino.ducking = false;
+        });
+        
+        // Initialize
+        document.getElementById('highScore').textContent = `HIGH: ${Math.floor(highScore / 10)}`;
+    </script>
+</body>
+</html>

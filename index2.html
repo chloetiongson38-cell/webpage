@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Topics and Content</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+ <nav class="navbar navbar-expand-lg navbar-dark" style="background: black">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="#">Chloe Fae Tiongson</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link active fw-bold" aria-current="page" href="#">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">About</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">Contact</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <div class="container mt-5">
+        <h2 class="fw-bold mb-4 text-primary">Class Schedule</h2>
+
+        <div id="formContainer" class="card shadow-sm p-3 mb-4 mx-auto" 
+             style="display:none; max-width: 300px; border-radius: 12px;">
+            <h6 id="formTitle" class="text-center text-primary mb-3">Edit Schedule</h6>
+            <form id="scheduleForm">
+                <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm" id="formDay" placeholder="Day" required>
+                </div>
+                <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm" id="formSubject" placeholder="Subject" required>
+                </div>
+                <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm" id="formTime" placeholder="Time" required>
+                </div>
+                <div class="text-center mt-3">
+                    <button type="submit" class="btn btn-success btn-sm">Save</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="cancelForm()">Cancel</button>
+                </div>
+            </form>
+        </div>
+
+        <div id="tableContainer" class="table-responsive">
+            <table class="table table-bordered table-hover align-middle" id="scheduleTable">
+                <thead class="table-primary">
+                    <tr>
+                        <th>Day</th>
+                        <th>Subject</th>
+                        <th>Time</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Wed/Thu</td>
+                        <td>Web System and Technologies 1</td>
+                        <td>10:00 - 12:00</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-primary" onclick="openEdit(this)">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteRow(this)">Delete</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Wed/Thu</td>
+                        <td>Standard American English</td>
+                        <td>1:00 - 3:00</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-primary" onclick="openEdit(this)">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteRow(this)">Delete</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Wed/Thu</td>
+                        <td>Introduction to HCI</td>
+                        <td>3:00 - 5:00</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-primary" onclick="openEdit(this)">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteRow(this)">Delete</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Wed/Thu</td>
+                        <td>Data Structure</td>
+                        <td>5:30 - 7:30</td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-primary" onclick="openEdit(this)">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteRow(this)">Delete</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+<div class="container py-5">
+  <h1 class="fw-bold mb-5">Topics and Content</h1>  
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead class="table-primary">
+        <tr>
+          <th style="width: 20%;">Topics</th>
+          <th style="width: 55%;">Content</th>
+          <th style="width: 25%;">Extra List</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td><div class="card-cell topic1">Topic 1</div></td>
+          <td><div class="card-cell topic1"><b>Topic 1:</b> Introduction to Web Development – Internet overview, HTML, CSS, JavaScript, and web standards.</div></td>
+          <td><div class="card-cell extra1"><b>Extra 1:</b> Study tips and best practices.</div></td>
+        </tr>
+        
+        <tr>
+          <td><div class="card-cell topic2">Topic 2</div></td>
+          <td><div class="card-cell topic2"><b>Topic 2:</b> HTML5 semantic elements, CSS styling, responsive design with Bootstrap, DOM manipulation.</div></td>
+          <td><div class="card-cell extra2"><b>Extra 2:</b> Additional resources and tutorials.</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+    <script>
+        let currentRow = null;
+
+        function openEdit(button) {
+            currentRow = button.closest("tr");
+
+            document.getElementById("formDay").value = currentRow.cells[0].innerText;
+            document.getElementById("formSubject").value = currentRow.cells[1].innerText;
+            document.getElementById("formTime").value = currentRow.cells[2].innerText;
+
+            document.getElementById("formContainer").style.display = "block";
+        }
+
+        function cancelForm() {
+            document.getElementById("formContainer").style.display = "none";
+        }
+
+        document.getElementById("scheduleForm").addEventListener("submit", function(e){
+            e.preventDefault();
+
+            currentRow.cells[0].innerText = document.getElementById("formDay").value;
+            currentRow.cells[1].innerText = document.getElementById("formSubject").value;
+            currentRow.cells[2].innerText = document.getElementById("formTime").value;
+
+            cancelForm();
+        });
+
+        function deleteRow(button) {
+            if(confirm("Are you sure you want to delete this schedule?")) {
+                button.closest("tr").remove();
+            }
+        }
+    </script>
+</body>
+</head>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+        <footer class="bg-dark text-white text-center py-3 mt-5">
+            <div class="container">
+                <h5 class="fw-bold mb-2">Contact</h5>
+                <p>Email: <a href="mailto:chloetiongson@gmail.com">chloetiongson@gmail.com</a></p>
+                <p>Phone: <a href="tel:+639835102846">+63 912 345 6789</a></p>
+                <p>Follow me on: <a href="https://facebook.com/yourprofile" target="_blank">Facebook</a></p>
+                <small>&copy; 2025 All rights reserved</small>
+            </div>
+        </footer>
+
+
+       
